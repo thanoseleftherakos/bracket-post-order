@@ -17,6 +17,8 @@ class Bracket_PO_Admin {
 		add_action( 'save_post', [ __CLASS__, 'mark_stale' ], 10, 2 );
 		add_action( 'delete_post', [ __CLASS__, 'mark_stale_by_id' ] );
 		add_action( 'wp_trash_post', [ __CLASS__, 'mark_stale_by_id' ] );
+		add_action( 'delete_post', [ __CLASS__, 'clean_term_meta_for_post' ] );
+		add_action( 'wp_trash_post', [ __CLASS__, 'clean_term_meta_for_post' ] );
 
 	}
 
@@ -54,6 +56,47 @@ class Bracket_PO_Admin {
 		$enabled = Bracket_PO_Core::get_enabled_post_types();
 		if ( in_array( $post->post_type, $enabled, true ) ) {
 			set_transient( 'bracket_po_stale_' . $post->post_type, 1, HOUR_IN_SECONDS );
+		}
+	}
+
+	/**
+	 * Remove a deleted/trashed post from per-term order meta.
+	 *
+	 * @param int $post_id Post ID.
+	 */
+	public static function clean_term_meta_for_post( $post_id ) {
+		$post = get_post( $post_id );
+		if ( ! $post ) {
+			return;
+		}
+
+		$enabled_pts = Bracket_PO_Core::get_enabled_post_types();
+		if ( ! in_array( $post->post_type, $enabled_pts, true ) ) {
+			return;
+		}
+
+		$enabled_taxonomies   = Bracket_PO_Core::get_enabled_taxonomies();
+		$post_type_taxonomies = get_object_taxonomies( $post->post_type );
+		$taxonomies_to_check  = array_intersect( $enabled_taxonomies, $post_type_taxonomies );
+
+		if ( empty( $taxonomies_to_check ) ) {
+			return;
+		}
+
+		$terms = wp_get_object_terms( $post_id, $taxonomies_to_check, [ 'fields' => 'ids' ] );
+		if ( is_wp_error( $terms ) || empty( $terms ) ) {
+			return;
+		}
+
+		foreach ( $terms as $term_id ) {
+			$order = get_term_meta( $term_id, '_bracket_po_order', true );
+			if ( ! is_array( $order ) ) {
+				continue;
+			}
+			$updated = array_values( array_diff( $order, [ $post_id ] ) );
+			if ( count( $updated ) !== count( $order ) ) {
+				update_term_meta( $term_id, '_bracket_po_order', $updated );
+			}
 		}
 	}
 

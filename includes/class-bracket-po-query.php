@@ -216,6 +216,11 @@ class Bracket_PO_Query {
 			return false;
 		}
 
+		// Check for OR relation (not supported for per-term ordering)
+		if ( isset( $tax_query['relation'] ) && strtoupper( $tax_query['relation'] ) === 'OR' ) {
+			return false;
+		}
+
 		// Only handle simple single-term queries
 		$tax_clauses = array_filter( $tax_query, 'is_array' );
 
@@ -258,11 +263,6 @@ class Bracket_PO_Query {
 		}
 
 		if ( ! $term_id ) {
-			return false;
-		}
-
-		// Check for OR relation (not supported)
-		if ( isset( $tax_query['relation'] ) && strtoupper( $tax_query['relation'] ) === 'OR' ) {
 			return false;
 		}
 

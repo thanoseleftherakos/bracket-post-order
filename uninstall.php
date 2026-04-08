@@ -7,8 +7,9 @@ if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
 	exit;
 }
 
-// Delete plugin option.
+// Delete plugin options.
 delete_option( 'bracket_po_settings' );
+delete_option( 'bracket_po_db_version' );
 
 // Delete all per-term order meta entries.
 global $wpdb;

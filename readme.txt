@@ -3,7 +3,7 @@ Contributors: bracket
 Tags: post order, custom order, drag and drop, taxonomy order, reorder
 Requires at least: 6.2
 Tested up to: 6.9
-Stable tag: 1.2.4
+Stable tag: 1.2.5
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -210,6 +210,16 @@ Yes. The plugin works on individual sites within a multisite network. Each site 
 
 == Changelog ==
 
+= 1.2.5 =
+* Fixed: Uninstall now removes the bracket_po_db_version option to prevent schema migration being skipped on reinstall
+* Fixed: Deleted or trashed posts are now cleaned from per-term order meta, preventing stale data accumulation
+* Fixed: Global order save now validates that posts belong to an enabled post type
+* Fixed: Term order save now validates that terms belong to an enabled taxonomy
+* Fixed: Term order reset now validates the term's taxonomy is enabled before deleting order data
+* Fixed: Strict comparison for term order deduplication zero-check
+* Fixed: WPML compatibility no longer passes false to translation filter for deleted posts
+* Improved: OR tax_query relation check now short-circuits before unnecessary term resolution
+
 = 1.2.4 =
 * Fixed: Fatal SQL error when term_order column is missing from wp_terms — now gracefully falls back
 * Fixed: Global reset now also clears per-term ordering data to prevent stale order arrays
@@ -280,6 +290,9 @@ Yes. The plugin works on individual sites within a multisite network. Each site 
 * Full internationalization support with `.pot` template
 
 == Upgrade Notice ==
+
+= 1.2.5 =
+Security and data integrity fixes: AJAX handlers now validate post types and taxonomies are enabled, deleted posts are cleaned from per-term order data, and uninstall cleanup is complete.
 
 = 1.2.4 =
 Critical stability release fixing ordering corruption, SQL errors, and pagination data loss. Recommended update for all users.

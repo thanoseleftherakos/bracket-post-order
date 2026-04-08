@@ -36,6 +36,12 @@ class Bracket_PO_Ajax {
 
 		$post_ids = array_map( 'absint', $data['post'] );
 
+		// Validate that the posts belong to an enabled post type.
+		$first_post_type = get_post_type( $post_ids[0] );
+		if ( ! $first_post_type || ! in_array( $first_post_type, Bracket_PO_Core::get_enabled_post_types(), true ) ) {
+			wp_send_json_error( __( 'Post type not enabled.', 'bracket-post-order' ) );
+		}
+
 		global $wpdb;
 
 		// Get the current menu_order values for the dragged posts.
@@ -154,6 +160,15 @@ class Bracket_PO_Ajax {
 
 		$term_ids = array_map( 'absint', $data['tag'] );
 
+		// Validate that the terms belong to an enabled taxonomy.
+		$first_term = get_term( $term_ids[0] );
+		if ( ! $first_term || is_wp_error( $first_term ) ) {
+			wp_send_json_error( __( 'Invalid term.', 'bracket-post-order' ) );
+		}
+		if ( ! in_array( $first_term->taxonomy, Bracket_PO_Core::get_enabled_term_order_taxonomies(), true ) ) {
+			wp_send_json_error( __( 'Taxonomy not enabled.', 'bracket-post-order' ) );
+		}
+
 		global $wpdb;
 
 		// Get current term_order values.
@@ -172,7 +187,7 @@ class Bracket_PO_Ajax {
 		sort( $order_values, SORT_NUMERIC );
 
 		// If all values are 0, generate sequential values.
-		if ( count( array_unique( $order_values ) ) === 1 && reset( $order_values ) == 0 ) {
+		if ( count( array_unique( $order_values ) ) === 1 && (int) reset( $order_values ) === 0 ) {
 			$order_values = range( 0, count( $term_ids ) - 1 );
 		}
 
@@ -213,6 +228,14 @@ class Bracket_PO_Ajax {
 			$term_id = isset( $_POST['term_id'] ) ? absint( $_POST['term_id'] ) : 0;
 			if ( ! $term_id ) {
 				wp_send_json_error( __( 'Invalid term ID.', 'bracket-post-order' ) );
+			}
+
+			$term = get_term( $term_id );
+			if ( ! $term || is_wp_error( $term ) ) {
+				wp_send_json_error( __( 'Invalid term.', 'bracket-post-order' ) );
+			}
+			if ( ! in_array( $term->taxonomy, Bracket_PO_Core::get_enabled_taxonomies(), true ) ) {
+				wp_send_json_error( __( 'Taxonomy not enabled.', 'bracket-post-order' ) );
 			}
 
 			delete_term_meta( $term_id, '_bracket_po_order' );

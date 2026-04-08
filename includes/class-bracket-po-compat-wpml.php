@@ -55,7 +55,11 @@ class Bracket_PO_Compat_WPML {
 		// Map post IDs to current language equivalents.
 		$mapped_ids = [];
 		foreach ( $ordered_ids as $post_id ) {
-			$translated_id = apply_filters( 'wpml_object_id', $post_id, get_post_type( $post_id ), false, $current_language );
+			$post_type = get_post_type( $post_id );
+			if ( ! $post_type ) {
+				continue;
+			}
+			$translated_id = apply_filters( 'wpml_object_id', $post_id, $post_type, false, $current_language );
 			if ( $translated_id ) {
 				$mapped_ids[] = (int) $translated_id;
 			}
