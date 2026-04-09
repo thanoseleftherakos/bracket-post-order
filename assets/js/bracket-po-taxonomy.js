@@ -17,7 +17,12 @@
 	// Fix column widths during drag
 	function fixHelper(e, ui) {
 		ui.children().each(function() {
-			$(this).width($(this).width());
+			var $cell = $(this);
+			if ($cell.is(':hidden')) {
+				$cell.css('display', 'none');
+			} else {
+				$cell.width($cell.width());
+			}
 		});
 		return ui;
 	}
@@ -95,7 +100,10 @@
 					'table-layout': 'fixed'
 				});
 				$table.find('thead th, thead td').each(function() {
-					$(this).css('width', $(this).outerWidth() + 'px');
+					var $cell = $(this);
+					if ($cell.is(':visible')) {
+						$cell.css('width', $cell.outerWidth() + 'px');
+					}
 				});
 				ui.placeholder.height(ui.helper.outerHeight());
 			},
@@ -104,7 +112,7 @@
 					'width': '',
 					'table-layout': ''
 				});
-				$table.find('thead th, thead td').css('width', '');
+				$table.find('thead th:visible, thead td:visible').css('width', '');
 			},
 			update: function() {
 				// Debounce: wait 800ms before sending AJAX
