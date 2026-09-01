@@ -31,6 +31,15 @@ class Bracket_PO_Query {
 			return;
 		}
 
+		// A sort the visitor chose explicitly (e.g. WooCommerce's ?orderby=price)
+		// must win over the curated order. WooCommerce copies it into the query
+		// vars before this hook runs, which makes it indistinguishable from a
+		// default there - so check the request itself.
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Reading a public sort parameter.
+		if ( ! is_admin() && ! empty( $_GET['orderby'] ) ) {
+			return;
+		}
+
 		$post_type = $query->get( 'post_type' );
 
 		// On frontend taxonomy archives, post_type may be empty.

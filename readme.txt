@@ -3,7 +3,7 @@ Contributors: bracket
 Tags: post order, custom order, drag and drop, taxonomy order, reorder
 Requires at least: 6.2
 Tested up to: 6.9
-Stable tag: 1.2.6
+Stable tag: 1.2.7
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -210,6 +210,9 @@ Yes. The plugin works on individual sites within a multisite network. Each site 
 
 == Changelog ==
 
+= 1.2.7 =
+* Fixed: An explicit visitor-chosen sort (e.g. WooCommerce's ?orderby= catalog sorting) is no longer overridden by the curated order on frontend taxonomy archives
+
 = 1.2.6 =
 * Fixed: Column widths no longer break during drag-and-drop when columns are hidden via Screen Options (e.g., Yoast SEO columns)
 * Fixed: Hidden table cells now retain display:none when the dragged row leaves the table context
@@ -295,6 +298,9 @@ Yes. The plugin works on individual sites within a multisite network. Each site 
 * Full internationalization support with `.pot` template
 
 == Upgrade Notice ==
+
+= 1.2.7 =
+Fixes frontend sorting dropdowns (e.g. WooCommerce catalog sorting) being ignored on taxonomy archives with a curated order.
 
 = 1.2.6 =
 Fixes column width distortion during drag-and-drop when Screen Options columns are hidden. Affects sites using plugins that add custom columns (Yoast SEO, ACF, etc.).
