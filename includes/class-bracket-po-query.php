@@ -12,7 +12,6 @@ class Bracket_PO_Query {
 
 		// Taxonomy term ordering
 		add_filter( 'get_terms_orderby', [ __CLASS__, 'filter_terms_orderby' ], 10, 3 );
-		add_filter( 'wp_get_object_terms', [ __CLASS__, 'sort_object_terms' ], 10, 4 );
 	}
 
 	/**
@@ -37,6 +36,11 @@ class Bracket_PO_Query {
 		// default there - so check the request itself.
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Reading a public sort parameter.
 		if ( ! is_admin() && ! empty( $_GET['orderby'] ) ) {
+			return;
+		}
+
+		// Search results are sorted by relevance.
+		if ( ! is_admin() && $query->is_search() ) {
 			return;
 		}
 
@@ -310,6 +314,13 @@ class Bracket_PO_Query {
 			return $orderby;
 		}
 
+		// "name" is also the default, so a click on the Name column header is only
+		// visible in the request.
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Reading column sort parameter from URL.
+		if ( is_admin() && 'edit-tags.php' === $GLOBALS['pagenow'] && ! empty( $_GET['orderby'] ) ) {
+			return $orderby;
+		}
+
 		// Verify the term_order column exists to prevent fatal SQL errors.
 		if ( ! self::term_order_column_exists() ) {
 			return $orderby;
@@ -340,54 +351,5 @@ class Bracket_PO_Query {
 		$exists = ! empty( $row );
 
 		return $exists;
-	}
-
-	/**
-	 * Sort object terms by term_order for enabled taxonomies.
-	 *
-	 * @param array  $terms      Terms.
-	 * @param array  $object_ids Object IDs.
-	 * @param string $taxonomies Taxonomies.
-	 * @param array  $args       Arguments.
-	 * @return array
-	 */
-	public static function sort_object_terms( $terms, $object_ids, $taxonomies, $args ) {
-		$enabled = Bracket_PO_Core::get_enabled_term_order_taxonomies();
-		if ( empty( $enabled ) || empty( $terms ) ) {
-			return $terms;
-		}
-
-		// Normalize taxonomies
-		if ( is_string( $taxonomies ) ) {
-			$taxonomies = [ $taxonomies ];
-		}
-
-		// Check if any of the queried taxonomies are enabled
-		$has_enabled = ! empty( array_intersect( (array) $taxonomies, $enabled ) );
-		if ( ! $has_enabled ) {
-			return $terms;
-		}
-
-		// Verify the term_order column exists.
-		if ( ! self::term_order_column_exists() ) {
-			return $terms;
-		}
-
-		// Don't override explicit orderby
-		if ( ! empty( $args['orderby'] ) && $args['orderby'] !== 'term_order' ) {
-			return $terms;
-		}
-
-		// Sort by term_order with stable tiebreaker.
-		usort( $terms, function( $a, $b ) {
-			$a_order = isset( $a->term_order ) ? (int) $a->term_order : 0;
-			$b_order = isset( $b->term_order ) ? (int) $b->term_order : 0;
-			if ( $a_order !== $b_order ) {
-				return $a_order - $b_order;
-			}
-			return $a->term_id - $b->term_id;
-		} );
-
-		return $terms;
 	}
 }

@@ -14,14 +14,50 @@ class Bracket_PO_Ajax {
 	}
 
 	/**
+	 * Stop the request unless the post type is enabled and the user may reorder it.
+	 *
+	 * @param string|false $post_type Post type slug.
+	 * @return string The validated post type.
+	 */
+	private static function validate_post_type( $post_type ) {
+		if ( ! $post_type || ! in_array( $post_type, Bracket_PO_Core::get_enabled_post_types(), true ) ) {
+			wp_send_json_error( __( 'Post type not enabled.', 'bracket-post-order' ) );
+		}
+
+		if ( ! Bracket_PO_Core::current_user_can_reorder( $post_type ) ) {
+			wp_send_json_error( __( 'Permission denied.', 'bracket-post-order' ) );
+		}
+
+		return $post_type;
+	}
+
+	/**
+	 * Get the current menu_order of posts of one type.
+	 *
+	 * @param int[]  $post_ids  Post IDs.
+	 * @param string $post_type Post type slug.
+	 * @return int[] Positions, keyed by post ID.
+	 */
+	private static function get_menu_orders( $post_ids, $post_type ) {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Immediate write follows.
+		$rows = $wpdb->get_results(
+			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Dynamic placeholder count for IN clause.
+			$wpdb->prepare(
+				"SELECT ID, menu_order FROM {$wpdb->posts} WHERE post_type = %s AND ID IN (" . implode( ',', array_fill( 0, count( $post_ids ), '%d' ) ) . ')',
+				array_merge( [ $post_type ], $post_ids )
+			)
+		);
+
+		return array_map( 'intval', wp_list_pluck( $rows, 'menu_order', 'ID' ) );
+	}
+
+	/**
 	 * Save global post order (menu_order).
 	 */
 	public static function save_global_order() {
 		check_ajax_referer( 'bracket_po_nonce', 'nonce' );
-
-		if ( ! current_user_can( 'edit_posts' ) ) {
-			wp_send_json_error( __( 'Permission denied.', 'bracket-post-order' ) );
-		}
 
 		if ( empty( $_POST['order'] ) ) {
 			wp_send_json_error( __( 'No order data received.', 'bracket-post-order' ) );
@@ -34,45 +70,35 @@ class Bracket_PO_Ajax {
 			wp_send_json_error( __( 'Invalid order data.', 'bracket-post-order' ) );
 		}
 
-		$post_ids = array_map( 'absint', $data['post'] );
+		$post_ids  = array_values( array_unique( array_map( 'absint', $data['post'] ) ) );
+		$post_type = self::validate_post_type( get_post_type( $post_ids[0] ) );
 
-		// Validate that the posts belong to an enabled post type.
-		$first_post_type = get_post_type( $post_ids[0] );
-		if ( ! $first_post_type || ! in_array( $first_post_type, Bracket_PO_Core::get_enabled_post_types(), true ) ) {
-			wp_send_json_error( __( 'Post type not enabled.', 'bracket-post-order' ) );
+		$current_orders = self::get_menu_orders( $post_ids, $post_type );
+
+		// Swapping equal positions would save nothing: make them unique first.
+		if ( count( $current_orders ) !== count( array_unique( $current_orders ) ) ) {
+			Bracket_PO_Core::refresh_post_type_order( $post_type );
+			$current_orders = self::get_menu_orders( $post_ids, $post_type );
+		}
+
+		// Ignore IDs that don't exist or belong to another post type.
+		$post_ids     = array_values( array_intersect( $post_ids, array_keys( $current_orders ) ) );
+		$order_values = array_values( $current_orders );
+		sort( $order_values, SORT_NUMERIC );
+
+		// Posts with a custom status are not part of the refresh above.
+		if ( count( $order_values ) !== count( array_unique( $order_values ) ) ) {
+			$order_values = range( $order_values[0], $order_values[0] + count( $order_values ) - 1 );
 		}
 
 		global $wpdb;
 
-		// Get the current menu_order values for the dragged posts.
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Immediate write follows.
-		$current_orders = $wpdb->get_results(
-			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Dynamic placeholder count for IN clause.
-			$wpdb->prepare(
-				"SELECT ID, menu_order FROM {$wpdb->posts} WHERE ID IN (" . implode( ',', array_fill( 0, count( $post_ids ), '%d' ) ) . ')',
-				...$post_ids
-			),
-			OBJECT_K
-		);
-
-		// Collect and sort the existing menu_order values.
-		$order_values = wp_list_pluck( $current_orders, 'menu_order' );
-		sort( $order_values, SORT_NUMERIC );
-
-		// Deduplicate: if there are duplicate menu_order values, generate unique sequential values
-		// starting from the minimum to prevent non-deterministic sort ties.
-		if ( count( $order_values ) !== count( array_unique( $order_values ) ) ) {
-			$min_val = ! empty( $order_values ) ? (int) $order_values[0] : 0;
-			$order_values = range( $min_val, $min_val + count( $post_ids ) - 1 );
-		}
-
 		// Reassign sorted values in the new drag order.
 		foreach ( $post_ids as $i => $post_id ) {
-			$new_order = isset( $order_values[ $i ] ) ? $order_values[ $i ] : $i;
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Bulk reorder; clean_post_cache() called after.
 			$wpdb->update(
 				$wpdb->posts,
-				[ 'menu_order' => $new_order ],
+				[ 'menu_order' => $order_values[ $i ] ],
 				[ 'ID' => $post_id ],
 				[ '%d' ],
 				[ '%d' ]
@@ -90,10 +116,6 @@ class Bracket_PO_Ajax {
 	 */
 	public static function save_term_post_order() {
 		check_ajax_referer( 'bracket_po_nonce', 'nonce' );
-
-		if ( ! current_user_can( 'edit_posts' ) ) {
-			wp_send_json_error( __( 'Permission denied.', 'bracket-post-order' ) );
-		}
 
 		if ( empty( $_POST['order'] ) || empty( $_POST['term_id'] ) ) {
 			wp_send_json_error( __( 'Missing order data or term ID.', 'bracket-post-order' ) );
@@ -120,15 +142,30 @@ class Bracket_PO_Ajax {
 			wp_send_json_error( __( 'Taxonomy not enabled.', 'bracket-post-order' ) );
 		}
 
-		// Merge with existing saved order so paginated views don't discard other pages.
-		$existing_order = Bracket_PO_Core::get_term_order( $term_id );
+		$post_type = self::validate_post_type( get_post_type( $post_ids[0] ) );
 
-		if ( ! empty( $existing_order ) ) {
-			// Remove the visible posts from their old positions in the saved array.
-			$remaining = array_diff( $existing_order, $post_ids );
-			// Append non-visible posts after the reordered visible ones.
-			$post_ids = array_values( array_merge( $post_ids, $remaining ) );
-		}
+		// The whole term in its current order: saved posts first, then the ones
+		// that were never ordered, exactly as the list table shows them.
+		$term_post_ids = get_posts( [
+			'post_type'        => $post_type,
+			'post_status'      => 'any',
+			'posts_per_page'   => -1,
+			'fields'           => 'ids',
+			'orderby'          => 'menu_order',
+			'order'            => 'ASC',
+			'suppress_filters' => false,
+			'tax_query'        => [ // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- Runs once per save.
+				[
+					'taxonomy' => $term->taxonomy,
+					'field'    => 'term_id',
+					'terms'    => $term_id,
+				],
+			],
+		] );
+
+		$existing_order = Bracket_PO_Core::get_term_order( $term_id );
+		$all_ids        = array_values( array_unique( array_merge( $existing_order, $term_post_ids ) ) );
+		$post_ids       = Bracket_PO_Core::merge_reordered_ids( $all_ids, $post_ids );
 
 		update_term_meta( $term_id, '_bracket_po_order', $post_ids );
 
@@ -142,10 +179,6 @@ class Bracket_PO_Ajax {
 	 */
 	public static function save_term_order() {
 		check_ajax_referer( 'bracket_po_nonce', 'nonce' );
-
-		if ( ! current_user_can( 'manage_categories' ) ) {
-			wp_send_json_error( __( 'Permission denied.', 'bracket-post-order' ) );
-		}
 
 		if ( empty( $_POST['order'] ) ) {
 			wp_send_json_error( __( 'No order data received.', 'bracket-post-order' ) );
@@ -169,43 +202,49 @@ class Bracket_PO_Ajax {
 			wp_send_json_error( __( 'Taxonomy not enabled.', 'bracket-post-order' ) );
 		}
 
-		global $wpdb;
-
-		// Get current term_order values.
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Immediate write follows; caching would be stale.
-		$current_orders = $wpdb->get_results(
-			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Dynamic placeholder count for IN clause.
-			$wpdb->prepare(
-				"SELECT term_id, term_order FROM {$wpdb->terms} WHERE term_id IN (" . implode( ',', array_fill( 0, count( $term_ids ), '%d' ) ) . ')',
-				...$term_ids
-			),
-			OBJECT_K
-		);
-
-		// Collect and sort existing term_order values.
-		$order_values = wp_list_pluck( $current_orders, 'term_order' );
-		sort( $order_values, SORT_NUMERIC );
-
-		// Deduplicate: new terms start at 0, the same as the first term, and
-		// swapping two equal values would save nothing. Generate unique
-		// sequential values starting from the minimum.
-		if ( count( $order_values ) !== count( array_unique( $order_values ) ) ) {
-			$min_val      = (int) $order_values[0];
-			$order_values = range( $min_val, $min_val + count( $term_ids ) - 1 );
+		$taxonomy     = $first_term->taxonomy;
+		$taxonomy_obj = get_taxonomy( $taxonomy );
+		if ( ! $taxonomy_obj || ! current_user_can( $taxonomy_obj->cap->manage_terms ) ) {
+			wp_send_json_error( __( 'Permission denied.', 'bracket-post-order' ) );
 		}
 
-		// Reassign sorted values in new order.
-		foreach ( $term_ids as $i => $term_id ) {
-			$new_order = isset( $order_values[ $i ] ) ? $order_values[ $i ] : $i;
+		global $wpdb;
+
+		// Every term of the taxonomy, in the order the list table shows them.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Immediate write follows; caching would be stale.
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT t.term_id, t.term_order FROM {$wpdb->terms} AS t INNER JOIN {$wpdb->term_taxonomy} AS tt ON t.term_id = tt.term_id WHERE tt.taxonomy = %s ORDER BY t.term_order ASC, t.name ASC",
+				$taxonomy
+			)
+		);
+
+		$current_orders = wp_list_pluck( $rows, 'term_order', 'term_id' );
+		$all_ids        = array_keys( $current_orders );
+
+		// Ignore IDs that don't exist or belong to another taxonomy.
+		$term_ids = array_values( array_intersect( $term_ids, $all_ids ) );
+
+		// Number the whole taxonomy, not just the visible page: new terms start
+		// at 0, so those on other pages would jump above the ones just ordered.
+		$changed_ids = [];
+		foreach ( Bracket_PO_Core::merge_reordered_ids( $all_ids, $term_ids ) as $position => $term_id ) {
+			if ( null !== $current_orders[ $term_id ] && (int) $current_orders[ $term_id ] === $position ) {
+				continue;
+			}
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Bulk reorder requires direct updates; clean_term_cache() called after.
 			$wpdb->update(
 				$wpdb->terms,
-				[ 'term_order' => $new_order ],
+				[ 'term_order' => $position ],
 				[ 'term_id' => $term_id ],
 				[ '%d' ],
 				[ '%d' ]
 			);
-			clean_term_cache( $term_id );
+			$changed_ids[] = $term_id;
+		}
+
+		if ( $changed_ids ) {
+			clean_term_cache( $changed_ids, $taxonomy );
 		}
 
 		do_action( 'bracket_po_term_order_updated', $term_ids );
@@ -218,10 +257,6 @@ class Bracket_PO_Ajax {
 	 */
 	public static function reset_order() {
 		check_ajax_referer( 'bracket_po_nonce', 'nonce' );
-
-		if ( ! current_user_can( 'edit_posts' ) ) {
-			wp_send_json_error( __( 'Permission denied.', 'bracket-post-order' ) );
-		}
 
 		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitized below.
 		$reset_type = isset( $_POST['reset_type'] ) ? sanitize_key( $_POST['reset_type'] ) : '';
@@ -239,6 +274,12 @@ class Bracket_PO_Ajax {
 			}
 			if ( ! in_array( $term->taxonomy, Bracket_PO_Core::get_enabled_taxonomies(), true ) ) {
 				wp_send_json_error( __( 'Taxonomy not enabled.', 'bracket-post-order' ) );
+			}
+
+			// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified above.
+			$post_type = self::validate_post_type( isset( $_POST['post_type'] ) ? sanitize_key( $_POST['post_type'] ) : '' );
+			if ( ! is_object_in_taxonomy( $post_type, $term->taxonomy ) ) {
+				wp_send_json_error( __( 'Invalid post type.', 'bracket-post-order' ) );
 			}
 
 			delete_term_meta( $term_id, '_bracket_po_order' );
@@ -259,10 +300,7 @@ class Bracket_PO_Ajax {
 				wp_send_json_error( __( 'Invalid post type.', 'bracket-post-order' ) );
 			}
 
-			$enabled = Bracket_PO_Core::get_enabled_post_types();
-			if ( ! in_array( $post_type, $enabled, true ) ) {
-				wp_send_json_error( __( 'Post type not enabled.', 'bracket-post-order' ) );
-			}
+			self::validate_post_type( $post_type );
 
 			global $wpdb;
 

@@ -73,12 +73,6 @@
 	cursor: pointer;
 }
 
-/* Order position column */
-.column-bracket_po_order {
-	width: 40px;
-	text-align: center;
-}
-
 /* Reset order controls */
 .bracket-po-reset-wrap {
 	display: inline-flex;

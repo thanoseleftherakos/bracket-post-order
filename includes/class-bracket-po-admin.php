@@ -142,6 +142,10 @@ class Bracket_PO_Admin {
 			return false;
 		}
 
+		if ( ! Bracket_PO_Core::current_user_can_reorder( $post_type ) ) {
+			return false;
+		}
+
 		// If user explicitly sorted via column header, disable drag-and-drop
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Reading column sort parameter from URL.
 		if ( ! empty( $_GET['orderby'] ) ) {
@@ -245,6 +249,13 @@ class Bracket_PO_Admin {
 			$enabled = Bracket_PO_Core::get_enabled_term_order_taxonomies();
 
 			if ( ! in_array( $taxonomy, $enabled, true ) ) {
+				return;
+			}
+
+			// Sorted by a column: the rows don't show the saved order, so
+			// dragging them would overwrite it.
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Reading column sort parameter from URL.
+			if ( ! empty( $_GET['orderby'] ) ) {
 				return;
 			}
 

@@ -50,6 +50,44 @@ class Bracket_PO_Core {
 	}
 
 	/**
+	 * Whether the current user may change the order of a post type.
+	 *
+	 * Reordering changes every author's posts, so it needs the capability to
+	 * edit other people's posts of that type.
+	 *
+	 * @param string $post_type Post type slug.
+	 * @return bool
+	 */
+	public static function current_user_can_reorder( $post_type ) {
+		$post_type_obj = get_post_type_object( $post_type );
+		return $post_type_obj && current_user_can( $post_type_obj->cap->edit_others_posts );
+	}
+
+	/**
+	 * Put reordered items back into the full list they were taken from.
+	 *
+	 * The list tables only send the rows on screen (one page, a search...).
+	 * Those rows swap places among themselves; everything else stays put.
+	 *
+	 * @param int[] $all_ids       Every ID, in the current order.
+	 * @param int[] $reordered_ids The visible IDs, in their new order.
+	 * @return int[]
+	 */
+	public static function merge_reordered_ids( $all_ids, $reordered_ids ) {
+		$reordered_ids = array_values( array_unique( $reordered_ids ) );
+		$is_reordered  = array_flip( $reordered_ids );
+		$missing       = array_diff( $reordered_ids, $all_ids );
+		$merged        = [];
+		$next          = 0;
+
+		foreach ( array_merge( $all_ids, $missing ) as $id ) {
+			$merged[] = isset( $is_reordered[ $id ] ) ? $reordered_ids[ $next++ ] : $id;
+		}
+
+		return $merged;
+	}
+
+	/**
 	 * Get saved per-term post order.
 	 *
 	 * @param int $term_id
@@ -132,9 +170,10 @@ class Bracket_PO_Core {
 	}
 
 	/**
-	 * Refresh menu_order for a post type if gaps are detected.
+	 * Refresh menu_order for a post type if gaps or duplicates are detected.
 	 *
-	 * Checks COUNT(*) === MAX(menu_order) + 1. If not, re-sequences.
+	 * The order is sequential when there are as many distinct positions as
+	 * posts and the last one is COUNT(*) - 1. If not, re-sequences.
 	 *
 	 * @param string $post_type Post type slug.
 	 */
@@ -145,27 +184,20 @@ class Bracket_PO_Core {
 		$placeholders  = implode( ', ', array_fill( 0, count( $statuses_arr ), '%s' ) );
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Lightweight check on admin_init.
-		$total = (int) $wpdb->get_var(
+		$stats = $wpdb->get_row(
 			$wpdb->prepare(
-				"SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type = %s AND post_status IN ({$placeholders})",
+				"SELECT COUNT(*) AS total, COUNT(DISTINCT menu_order) AS positions, MAX(menu_order) AS max_order FROM {$wpdb->posts} WHERE post_type = %s AND post_status IN ({$placeholders})",
 				array_merge( array( $post_type ), $statuses_arr )
 			)
 		);
 
+		$total = $stats ? (int) $stats->total : 0;
 		if ( $total === 0 ) {
 			return;
 		}
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Lightweight check on admin_init.
-		$max_order = (int) $wpdb->get_var(
-			$wpdb->prepare(
-				"SELECT MAX(menu_order) FROM {$wpdb->posts} WHERE post_type = %s AND post_status IN ({$placeholders})",
-				array_merge( array( $post_type ), $statuses_arr )
-			)
-		);
-
-		// Sequential: total posts matches max+1, no gaps.
-		if ( $total === $max_order + 1 ) {
+		// A gap can hide a duplicate (one post trashed, one added), so check both.
+		if ( $total === (int) $stats->positions && $total === (int) $stats->max_order + 1 ) {
 			return;
 		}
 
@@ -201,33 +233,51 @@ class Bracket_PO_Core {
 	/**
 	 * Check if a taxonomy filter is active on the current admin screen.
 	 *
-	 * @return array|false [ 'taxonomy' => slug, 'term_id' => int ] or false.
+	 * @return array|false [ 'taxonomy' => slug, 'term_id' => int, 'term_name' => string ] or false.
 	 */
 	public static function is_taxonomy_filter_active() {
-		$enabled_taxonomies = self::get_enabled_taxonomies();
-
-		foreach ( $enabled_taxonomies as $taxonomy ) {
-			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Reading admin list table filter, no form submission.
-			if ( ! empty( $_GET[ $taxonomy ] ) ) {
-				// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-				$slug = sanitize_text_field( wp_unslash( $_GET[ $taxonomy ] ) );
-
-				if ( $slug === '0' || $slug === '' ) {
-					continue;
-				}
-
-				$term = get_term_by( 'slug', $slug, $taxonomy );
-				if ( $term && ! is_wp_error( $term ) ) {
-					return [
-						'taxonomy' => $taxonomy,
-						'term_id'  => $term->term_id,
-						'term_name' => $term->name,
-					];
-				}
+		foreach ( self::get_enabled_taxonomies() as $taxonomy ) {
+			$term = self::get_filtered_term( $taxonomy );
+			if ( $term ) {
+				return [
+					'taxonomy'  => $taxonomy,
+					'term_id'   => $term->term_id,
+					'term_name' => $term->name,
+				];
 			}
 		}
 
 		return false;
+	}
+
+	/**
+	 * Get the term the admin list is filtered by, for one taxonomy.
+	 *
+	 * @param string $taxonomy Taxonomy slug.
+	 * @return WP_Term|false
+	 */
+	private static function get_filtered_term( $taxonomy ) {
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Reading admin list table filter, no form submission.
+
+		// The core categories dropdown filters by ID, with its own parameter.
+		if ( 'category' === $taxonomy && ! empty( $_GET['cat'] ) && is_scalar( $_GET['cat'] ) ) {
+			$term = get_term( absint( $_GET['cat'] ), $taxonomy );
+			return $term instanceof WP_Term ? $term : false;
+		}
+
+		// The parameter is the query var, which can differ from the taxonomy
+		// name: "category_name" for categories, "tag" for tags.
+		$tax_obj = get_taxonomy( $taxonomy );
+		$param   = $tax_obj && $tax_obj->query_var ? $tax_obj->query_var : $taxonomy;
+
+		if ( empty( $_GET[ $param ] ) || ! is_string( $_GET[ $param ] ) ) {
+			return false;
+		}
+
+		$slug = sanitize_text_field( wp_unslash( $_GET[ $param ] ) );
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+
+		return get_term_by( 'slug', $slug, $taxonomy );
 	}
 
 }

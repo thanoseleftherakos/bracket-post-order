@@ -94,8 +94,11 @@
 			opacity: 0.8,
 			tolerance: 'pointer',
 			start: function(e, ui) {
-				// Capture current order for undo
-				previousOrder = $list.sortable('serialize');
+				// Capture current order for undo, unless an earlier drag is still
+				// waiting to be saved: undo reverts them together
+				if (!debounceTimer) {
+					previousOrder = $list.sortable('serialize');
+				}
 
 				$table.css({
 					'width': $table.outerWidth() + 'px',
@@ -125,6 +128,7 @@
 				var savedPreviousOrder = previousOrder;
 
 				debounceTimer = setTimeout(function() {
+					debounceTimer = null;
 					var order = $list.sortable('serialize');
 
 					saveOrder(order, function(success) {

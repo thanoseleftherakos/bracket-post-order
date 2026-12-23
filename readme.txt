@@ -2,8 +2,8 @@
 Contributors: bracket
 Tags: post order, custom order, drag and drop, taxonomy order, reorder
 Requires at least: 6.2
-Tested up to: 6.9
-Stable tag: 1.2.7
+Tested up to: 7.2
+Stable tag: 1.3.0
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -22,7 +22,7 @@ A key feature is **per-term post ordering**: the ability to define a different p
 Drag-and-drop to reorder posts, pages, and custom post types on the standard admin list table. The new order is saved to `menu_order` and automatically applied on the front end.
 
 **2. Per-Term Post Ordering**
-Filter your admin list by a category or taxonomy term, and the interface switches to per-term mode. Drag posts into the order you want for *that specific term*. Assign the same post to multiple categories — each one keeps its own sort. New posts added to a term automatically appear first (newest on top).
+Filter your admin list by a category or taxonomy term, and the interface switches to per-term mode. Drag posts into the order you want for *that specific term*. Assign the same post to multiple categories — each one keeps its own sort. New posts added to a term appear after the ordered ones (newest first) until you drag them into place.
 
 **3. Taxonomy Term Ordering**
 Reorder categories, tags, and custom taxonomy terms themselves via drag-and-drop on the native `edit-tags.php` screen. The new term order is applied to `get_terms()` queries and navigation menus on the front end.
@@ -33,7 +33,6 @@ Reorder categories, tags, and custom taxonomy terms themselves via drag-and-drop
 * **Undo** — "Order saved. [Undo]" link appears for 8 seconds after every reorder. Click to revert instantly.
 * **Mobile/Touch Support** — Full touch drag-and-drop on phones and tablets via jQuery UI Touch Punch.
 * **Keyboard Accessibility** — Tab to a row, Enter to activate, Arrow keys to move, Enter to save, Escape to cancel. WCAG compliant.
-* **Order Column** — "#" column shows each post's position number at a glance.
 * **WPML & Polylang Support** — Per-term ordering works correctly across languages.
 * **Admin Bar Indicator** — Shows current ordering mode (Global or Per-Term) in the admin bar.
 * **Settings Link** — Quick access from the Plugins page.
@@ -155,6 +154,10 @@ The plugin never overrides explicit `orderby` parameters other than `menu_order`
 
 Yes. Enable the "Products" post type and relevant product taxonomies in the settings. The plugin works with WooCommerce product categories and tags for both global and per-term ordering.
 
+= Who can reorder posts? =
+
+Users who can edit other people's posts of that type: Editors and Administrators by default, and Shop Managers for WooCommerce products. Reordering terms needs the capability to manage that taxonomy.
+
 = Can I reorder taxonomy terms (categories, tags)? =
 
 Yes. Enable term ordering for any taxonomy in the settings. Then go to that taxonomy's admin page (e.g., Posts > Categories) and drag terms into your preferred order. The new order is applied to `get_terms()` queries on the front end.
@@ -202,13 +205,28 @@ Yes. The plugin works on individual sites within a multisite network. Each site 
 == Screenshots ==
 
 1. Settings page — modern card-based UI with toggle switches for post types, taxonomies, and term ordering
-2. Global ordering — drag-and-drop rows on the standard post list table with order position column
+2. Global ordering — drag-and-drop rows on the standard post list table
 3. Per-term ordering — filter by a category, then drag posts into a term-specific order
 4. Term ordering — drag-and-drop taxonomy terms on the edit-tags screen
 5. Reset order — sort dropdown and reset button above the post list
 6. Undo — "Order saved. Undo" notice after every reorder
 
 == Changelog ==
+
+= 1.3.0 =
+* Security: Saving or resetting the post order now requires the capability to edit other people's posts of that type. Contributors and Authors could change the order of the whole site
+* Fixed: Filtering the post list by a built-in category or tag now switches to per-term ordering. It stayed in global mode, so dragging changed the global order instead
+* Fixed: The same for custom taxonomies whose query var differs from their name
+* Fixed: Reordering posts within a term on page 2 or later no longer moves that page above the first one
+* Fixed: Reordering terms on one page no longer moves the terms of other pages above it
+* Fixed: Reordering newly added terms was reported as saved but changed nothing
+* Fixed: Terms can be sorted by the Name column again, and dragging is disabled while the term list is sorted by a column
+* Fixed: Duplicate positions left behind after trashing one post and adding another are now repaired
+* Fixed: Front-end searches limited to one post type are sorted by relevance again
+* Fixed: Typing a space or Enter in Quick Edit no longer triggers the keyboard reorder mode
+* Fixed: Undo after several quick drags reverts all of them, not just the last one
+* Improved: Terms that were never ordered are sorted by name
+* Improved: The save notice shows below the page header, and the admin bar indicator only shows to users who can open the settings
 
 = 1.2.7 =
 * Fixed: An explicit visitor-chosen sort (e.g. WooCommerce's ?orderby= catalog sorting) is no longer overridden by the curated order on frontend taxonomy archives
@@ -298,6 +316,9 @@ Yes. The plugin works on individual sites within a multisite network. Each site 
 * Full internationalization support with `.pot` template
 
 == Upgrade Notice ==
+
+= 1.3.0 =
+Security and ordering fixes: only users who can edit others' posts can reorder, per-term ordering works for built-in categories and tags, and reordering on paginated lists no longer moves other pages.
 
 = 1.2.7 =
 Fixes frontend sorting dropdowns (e.g. WooCommerce catalog sorting) being ignored on taxonomy archives with a curated order.

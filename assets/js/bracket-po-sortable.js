@@ -85,13 +85,6 @@
 		}, 1000);
 	}
 
-	// Update order column numbers
-	function updateOrderNumbers($list) {
-		$list.find('tr').each(function(index) {
-			$(this).find('.column-bracket_po_order').text(index);
-		});
-	}
-
 	// ARIA live region for screen reader announcements
 	function announce(message) {
 		var $region = $('#bracket-po-live-region');
@@ -166,8 +159,11 @@
 			opacity: 0.8,
 			tolerance: 'pointer',
 			start: function(e, ui) {
-				// Capture current order for undo
-				previousOrder = $list.sortable('serialize');
+				// Capture current order for undo, unless an earlier drag is still
+				// waiting to be saved: undo reverts them together
+				if (!debounceTimer) {
+					previousOrder = $list.sortable('serialize');
+				}
 
 				// Lock table layout to prevent column reflow during drag
 				$table.css({
@@ -198,12 +194,12 @@
 				var savedPreviousOrder = previousOrder;
 
 				debounceTimer = setTimeout(function() {
+					debounceTimer = null;
 					var order = $list.sortable('serialize');
 
 					saveOrder(order, function(success) {
 						if (success) {
 							highlightRows($list);
-							updateOrderNumbers($list);
 							showNotice('success', i18n.order_saved || 'Order saved.', function() {
 								// Undo callback
 								if (savedPreviousOrder) {
@@ -300,7 +296,6 @@
 				saveOrder(order, function(success) {
 					if (success) {
 						highlightRows($list);
-						updateOrderNumbers($list);
 						announce(i18n.keyboard_saved || 'Position saved.');
 						showNotice('success', i18n.order_saved || 'Order saved.', function() {
 							if (savedPrev) {
