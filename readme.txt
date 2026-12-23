@@ -211,12 +211,12 @@ Yes. The plugin works on individual sites within a multisite network. Each site 
 
 == Screenshots ==
 
-1. Settings page — choose the post types and taxonomies to reorder
-2. Global ordering — drag-and-drop rows on the standard post list table
-3. Per-term ordering — filter by a category, then drag posts into a term-specific order
-4. Term ordering — drag-and-drop taxonomy terms on the edit-tags screen
-5. Reset order — sort dropdown and reset button above the post list
-6. Undo — "Order saved. Undo" notice after every reorder
+1. A different post order in every category: the same products, ordered separately in "Summer" and "Best Sellers"
+2. The "Reorder posts" link under every category, tag or other term
+3. Drag and drop in the standard WordPress lists, here inside one category
+4. Undo right after you drag
+5. Put the categories themselves in order
+6. Settings: choose the post types and taxonomies to reorder
 
 == Changelog ==
 
