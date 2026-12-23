@@ -315,7 +315,10 @@ class Bracket_PO_Query {
 			return $orderby;
 		}
 
-		return 't.term_order';
+		// Terms with the same position (new ones, or all of them before the first
+		// drag) go by name. WordPress appends the direction to the last column.
+		$direction = ( isset( $query_vars['order'] ) && 'DESC' === strtoupper( $query_vars['order'] ) ) ? 'DESC' : 'ASC';
+		return "t.term_order {$direction}, t.name";
 	}
 
 	/**

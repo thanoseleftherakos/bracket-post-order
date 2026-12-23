@@ -43,7 +43,9 @@
 			});
 		}
 		$('.bracket-po-ajax-notice').remove();
-		$('.wrap > h1, .wrap > .wp-header-end').first().after($notice);
+		// WordPress marks the place for notices, below the title and its buttons
+		var $headerEnd = $('.wrap > .wp-header-end');
+		($headerEnd.length ? $headerEnd : $('.wrap > h1')).first().after($notice);
 		setTimeout(function() {
 			$notice.fadeOut(300, function() { $(this).remove(); });
 		}, undoCallback ? 8000 : 2000);
@@ -165,6 +167,12 @@
 
 		// --- Keyboard accessibility ---
 		$list.on('keydown', 'tr', function(e) {
+			// Only when the row itself has focus: keys typed in its links,
+			// checkboxes and Quick Edit fields are not for reordering
+			if (e.target !== this) {
+				return;
+			}
+
 			var $row = $(this);
 
 			// Enter or Space: toggle reorder mode

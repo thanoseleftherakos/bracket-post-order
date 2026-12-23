@@ -186,9 +186,12 @@ class Bracket_PO_Ajax {
 		$order_values = wp_list_pluck( $current_orders, 'term_order' );
 		sort( $order_values, SORT_NUMERIC );
 
-		// If all values are 0, generate sequential values.
-		if ( count( array_unique( $order_values ) ) === 1 && (int) reset( $order_values ) === 0 ) {
-			$order_values = range( 0, count( $term_ids ) - 1 );
+		// Deduplicate: new terms start at 0, the same as the first term, and
+		// swapping two equal values would save nothing. Generate unique
+		// sequential values starting from the minimum.
+		if ( count( $order_values ) !== count( array_unique( $order_values ) ) ) {
+			$min_val      = (int) $order_values[0];
+			$order_values = range( $min_val, $min_val + count( $term_ids ) - 1 );
 		}
 
 		// Reassign sorted values in new order.

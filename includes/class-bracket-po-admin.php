@@ -348,6 +348,11 @@ class Bracket_PO_Admin {
 	 * @param WP_Admin_Bar $wp_admin_bar Admin bar instance.
 	 */
 	public static function admin_bar_indicator( $wp_admin_bar ) {
+		// The indicator links to the settings page, which needs manage_options.
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+
 		$mode = self::get_mode();
 		if ( ! $mode ) {
 			return;
