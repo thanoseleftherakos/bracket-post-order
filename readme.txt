@@ -3,7 +3,7 @@ Contributors: bracket
 Tags: post order, custom order, drag and drop, taxonomy order, reorder
 Requires at least: 6.2
 Tested up to: 7.2
-Stable tag: 1.4.0
+Stable tag: 1.5.0
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -128,9 +128,9 @@ The plugin will automatically apply the saved per-term order via `FIELD()` SQL �
 = Configuration =
 
 1. Navigate to **Settings > Bracket Post Order**
-2. In the **Post Types** card, toggle on each post type you want to reorder
-3. In the **Per-Term Post Ordering** card, toggle on taxonomies (taxonomies appear automatically based on your enabled post types)
-4. In the **Term Ordering** card, toggle on taxonomies whose terms you want to reorder
+2. Under **Post types**, turn on each post type you want to reorder
+3. Under **A separate post order in every category**, turn on **Separate post order in each term** for the taxonomies you want
+4. Turn on **Order of the terms themselves** to reorder the terms
 5. Click **Save Changes**
 
 That's it. Visit any enabled post type list and start dragging rows.
@@ -143,7 +143,7 @@ Yes. Any post type with `show_ui => true` appears in the settings. This includes
 
 = How does per-term ordering work? =
 
-When you filter the admin post list by a taxonomy term (e.g., selecting a specific category from the dropdown), the plugin switches to per-term mode. An info notice appears confirming the mode. Drag posts into the order you want — that order is saved exclusively for that term.
+Open the list of categories (or any other taxonomy) and choose **Reorder posts** under a term, or filter the post list by that term. The plugin switches to per-term mode. An info notice appears confirming the mode. Drag posts into the order you want — that order is saved exclusively for that term.
 
 The same post can belong to multiple terms, and each term maintains its own independent order.
 
@@ -211,7 +211,7 @@ Yes. The plugin works on individual sites within a multisite network. Each site 
 
 == Screenshots ==
 
-1. Settings page — modern card-based UI with toggle switches for post types, taxonomies, and term ordering
+1. Settings page — choose the post types and taxonomies to reorder
 2. Global ordering — drag-and-drop rows on the standard post list table
 3. Per-term ordering — filter by a category, then drag posts into a term-specific order
 4. Term ordering — drag-and-drop taxonomy terms on the edit-tags screen
@@ -219,6 +219,16 @@ Yes. The plugin works on individual sites within a multisite network. Each site 
 6. Undo — "Order saved. Undo" notice after every reorder
 
 == Changelog ==
+
+= 1.5.0 =
+* New: "Reorder posts" link under every category, tag or other term. It opens the posts of that term, ready to drag into their own order
+* New: Simpler settings page. Each taxonomy is listed once, with both of its options side by side, links to the lists you can reorder, and a save button that is always in reach
+* Fixed: A drag is no longer lost when you leave the page right after it
+* Fixed: Saving the settings while another plugin is deactivated no longer forgets the settings of its post types and taxonomies
+* Fixed: Rows can be reordered with the keyboard after Quick Edit, and right after adding a term
+* Fixed: Screen readers read the post and term lists as tables again
+* Fixed: Uninstalling on multisite cleans up every site
+* Updated: Translation template
 
 = 1.4.0 =
 * New: With WPML, reordering or resetting posts in one language gives their translations the same global order. Follows WPML's "Synchronize page order for translations" setting; turn it off to order each language separately
@@ -328,6 +338,9 @@ Yes. The plugin works on individual sites within a multisite network. Each site 
 * Full internationalization support with `.pot` template
 
 == Upgrade Notice ==
+
+= 1.5.0 =
+New "Reorder posts" link under every term and a simpler settings page, plus fixes for keyboard ordering, screen readers and drags lost when leaving the page. Your settings are kept.
 
 = 1.4.0 =
 WPML sites: the global post order is now shared by all translations, unless "Synchronize page order for translations" is off in the WPML settings.

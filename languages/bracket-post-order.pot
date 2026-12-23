@@ -1,178 +1,314 @@
-# Copyright (C) 2025 Bracket
+# Copyright (C) 2026 Bracket
 # This file is distributed under the GPLv2 or later.
 msgid ""
 msgstr ""
-"Project-Id-Version: Bracket Post Order 1.1.0\n"
-"Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2025-01-01 00:00+0000\n"
-"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"Last-Translator: \n"
-"Language-Team: \n"
-"Language: \n"
+"Project-Id-Version: Bracket Post Order 1.5.0\n"
+"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/bracket-post-order\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
+"POT-Creation-Date: 2026-12-23T15:32:10+00:00\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"X-Generator: WP-CLI 2.12.0\n"
+"X-Domain: bracket-post-order\n"
 
+#. Plugin Name of the plugin
 #: bracket-post-order.php
-msgid "Settings"
-msgstr ""
-
-#: includes/class-bracket-po-settings.php
+#: includes/class-bracket-po-settings.php:20
+#: includes/class-bracket-po-settings.php:21
+#: includes/class-bracket-po-settings.php:139
 msgid "Bracket Post Order"
 msgstr ""
 
-#: includes/class-bracket-po-settings.php
-msgid "Post Types"
+#. Plugin URI of the plugin
+#: bracket-post-order.php
+msgid "https://wordpress.org/plugins/bracket-post-order/"
 msgstr ""
 
-#: includes/class-bracket-po-settings.php
-msgid "Global drag-and-drop ordering via menu_order"
+#. Description of the plugin
+#: bracket-post-order.php
+msgid "Drag-and-drop post ordering with per-taxonomy-term support. Reorder posts globally or within specific categories/tags."
 msgstr ""
 
-#: includes/class-bracket-po-settings.php
-msgid "Per-Term Post Ordering"
+#. Author of the plugin
+#: bracket-post-order.php
+msgid "Bracket"
 msgstr ""
 
-#: includes/class-bracket-po-settings.php
-msgid "Different post order within each taxonomy term"
+#. Author URI of the plugin
+#: bracket-post-order.php
+msgid "https://bracket.gr"
 msgstr ""
 
-#: includes/class-bracket-po-settings.php
-msgid "Enable at least one post type above to see available taxonomies."
+#: bracket-post-order.php:71
+msgid "<strong>Bracket Post Order:</strong> Failed to add the <code>term_order</code> column to the <code>wp_terms</code> table. Please run this SQL manually: <code>ALTER TABLE wp_terms ADD term_order INT(4) NULL DEFAULT '0'</code>"
 msgstr ""
 
-#: includes/class-bracket-po-settings.php
-msgid "Term Ordering"
+#: bracket-post-order.php:102
+msgid "Settings"
 msgstr ""
 
-#: includes/class-bracket-po-settings.php
-msgid "Reorder taxonomy terms via drag-and-drop"
+#. translators: %s: term name
+#: includes/class-bracket-po-admin.php:212
+#, php-format
+msgid "Reorder the posts in “%s”"
 msgstr ""
 
-#: includes/class-bracket-po-settings.php
-msgid "Save Changes"
+#: includes/class-bracket-po-admin.php:213
+msgid "Reorder posts"
 msgstr ""
 
-#: includes/class-bracket-po-admin.php
-msgid "<strong>Bracket Post Order:</strong> Simple Custom Post Order is also active. To avoid conflicts, please deactivate Simple Custom Post Order."
-msgstr ""
-
-#: includes/class-bracket-po-admin.php
-msgid "Drag to reorder %1$s in \"%2$s\". Changes save automatically."
-msgstr ""
-
-#: includes/class-bracket-po-admin.php
-msgid "BPO: Per-Term Mode"
-msgstr ""
-
-#: includes/class-bracket-po-admin.php
-msgid "BPO: Global Mode"
-msgstr ""
-
-#: includes/class-bracket-po-admin.php
-msgid "Order saved."
-msgstr ""
-
-#: includes/class-bracket-po-admin.php
+#: includes/class-bracket-po-admin.php:253
 msgid "Undo"
 msgstr ""
 
-#: includes/class-bracket-po-admin.php
+#: includes/class-bracket-po-admin.php:254
 msgid "Order reverted."
 msgstr ""
 
-#: includes/class-bracket-po-admin.php
-msgid "Failed to save order."
+#: includes/class-bracket-po-admin.php:255
+msgid "Press Enter to reorder this row with the arrow keys."
 msgstr ""
 
-#: includes/class-bracket-po-admin.php
-msgid "Are you sure you want to reset the order? This cannot be undone."
-msgstr ""
-
-#: includes/class-bracket-po-admin.php
-msgid "Order has been reset."
-msgstr ""
-
-#: includes/class-bracket-po-admin.php
-msgid "Failed to reset order."
-msgstr ""
-
-#: includes/class-bracket-po-admin.php
-msgid "Reset Order"
-msgstr ""
-
-#: includes/class-bracket-po-admin.php
-msgid "Date (newest first)"
-msgstr ""
-
-#: includes/class-bracket-po-admin.php
-msgid "Date (oldest first)"
-msgstr ""
-
-#: includes/class-bracket-po-admin.php
-msgid "Title (A-Z)"
-msgstr ""
-
-#: includes/class-bracket-po-admin.php
-msgid "Title (Z-A)"
-msgstr ""
-
-#: includes/class-bracket-po-admin.php
+#: includes/class-bracket-po-admin.php:256
 msgid "Reorder mode activated. Use arrow keys to move, Enter to save, Escape to cancel."
 msgstr ""
 
-#: includes/class-bracket-po-admin.php
+#: includes/class-bracket-po-admin.php:257
 msgid "Moved up."
 msgstr ""
 
-#: includes/class-bracket-po-admin.php
+#: includes/class-bracket-po-admin.php:258
 msgid "Moved down."
 msgstr ""
 
-#: includes/class-bracket-po-admin.php
+#: includes/class-bracket-po-admin.php:259
 msgid "Position saved."
 msgstr ""
 
-#: includes/class-bracket-po-admin.php
+#: includes/class-bracket-po-admin.php:260
 msgid "Reorder cancelled."
 msgstr ""
 
-#: includes/class-bracket-po-admin.php
+#: includes/class-bracket-po-admin.php:292
+msgid "Date (newest first)"
+msgstr ""
+
+#: includes/class-bracket-po-admin.php:293
+msgid "Date (oldest first)"
+msgstr ""
+
+#: includes/class-bracket-po-admin.php:294
+msgid "Title (A-Z)"
+msgstr ""
+
+#: includes/class-bracket-po-admin.php:295
+msgid "Title (Z-A)"
+msgstr ""
+
+#: includes/class-bracket-po-admin.php:298
+msgid "Order saved."
+msgstr ""
+
+#: includes/class-bracket-po-admin.php:299
+msgid "Failed to save order."
+msgstr ""
+
+#: includes/class-bracket-po-admin.php:300
+msgid "Are you sure you want to reset the order? This cannot be undone."
+msgstr ""
+
+#: includes/class-bracket-po-admin.php:301
+msgid "Order has been reset."
+msgstr ""
+
+#: includes/class-bracket-po-admin.php:302
+msgid "Failed to reset order."
+msgstr ""
+
+#: includes/class-bracket-po-admin.php:303
+msgid "Reset Order"
+msgstr ""
+
+#: includes/class-bracket-po-admin.php:339
 msgid "Term order saved."
 msgstr ""
 
-#: includes/class-bracket-po-admin.php
+#: includes/class-bracket-po-admin.php:340
 msgid "Failed to save term order."
 msgstr ""
 
-#: includes/class-bracket-po-ajax.php
-msgid "Permission denied."
+#: includes/class-bracket-po-admin.php:360
+msgid "<strong>Bracket Post Order:</strong> Simple Custom Post Order is also active. To avoid conflicts, please deactivate Simple Custom Post Order."
 msgstr ""
 
-#: includes/class-bracket-po-ajax.php
-msgid "No order data received."
+#. translators: 1: post type label, 2: term name
+#: includes/class-bracket-po-admin.php:392
+#, php-format
+msgid "Drag to reorder %1$s in \"%2$s\". Changes save automatically."
 msgstr ""
 
-#: includes/class-bracket-po-ajax.php
-msgid "Invalid order data."
+#: includes/class-bracket-po-admin.php:416
+msgid "BPO: Per-Term Mode"
 msgstr ""
 
-#: includes/class-bracket-po-ajax.php
-msgid "Missing order data or term ID."
+#: includes/class-bracket-po-admin.php:417
+msgid "BPO: Global Mode"
 msgstr ""
 
-#: includes/class-bracket-po-ajax.php
-msgid "Invalid term ID."
-msgstr ""
-
-#: includes/class-bracket-po-ajax.php
-msgid "Invalid post type."
-msgstr ""
-
-#: includes/class-bracket-po-ajax.php
+#: includes/class-bracket-po-ajax.php:24
 msgid "Post type not enabled."
 msgstr ""
 
-#: includes/class-bracket-po-ajax.php
+#: includes/class-bracket-po-ajax.php:28
+#: includes/class-bracket-po-ajax.php:211
+msgid "Permission denied."
+msgstr ""
+
+#: includes/class-bracket-po-ajax.php:63
+#: includes/class-bracket-po-ajax.php:187
+msgid "No order data received."
+msgstr ""
+
+#: includes/class-bracket-po-ajax.php:70
+#: includes/class-bracket-po-ajax.php:131
+#: includes/class-bracket-po-ajax.php:194
+msgid "Invalid order data."
+msgstr ""
+
+#: includes/class-bracket-po-ajax.php:124
+msgid "Missing order data or term ID."
+msgstr ""
+
+#: includes/class-bracket-po-ajax.php:140
+#: includes/class-bracket-po-ajax.php:202
+#: includes/class-bracket-po-ajax.php:276
+msgid "Invalid term."
+msgstr ""
+
+#: includes/class-bracket-po-ajax.php:145
+#: includes/class-bracket-po-ajax.php:205
+#: includes/class-bracket-po-ajax.php:279
+msgid "Taxonomy not enabled."
+msgstr ""
+
+#: includes/class-bracket-po-ajax.php:271
+msgid "Invalid term ID."
+msgstr ""
+
+#: includes/class-bracket-po-ajax.php:285
+#: includes/class-bracket-po-ajax.php:303
+msgid "Invalid post type."
+msgstr ""
+
+#: includes/class-bracket-po-ajax.php:386
 msgid "Invalid reset type."
+msgstr ""
+
+#: includes/class-bracket-po-settings.php:141
+msgid "Choose what you want to put in order. Then open its list in WordPress and drag the rows: your site follows the same order."
+msgstr ""
+
+#: includes/class-bracket-po-settings.php:155
+msgid "Save Changes"
+msgstr ""
+
+#: includes/class-bracket-po-settings.php:156
+msgid "You have unsaved changes."
+msgstr ""
+
+#: includes/class-bracket-po-settings.php:198
+msgid "Post types"
+msgstr ""
+
+#: includes/class-bracket-po-settings.php:199
+msgid "One order for all the posts of a type."
+msgstr ""
+
+#: includes/class-bracket-po-settings.php:204
+msgid "Post type"
+msgstr ""
+
+#: includes/class-bracket-po-settings.php:205
+msgid "Reorder"
+msgstr ""
+
+#: includes/class-bracket-po-settings.php:215
+msgid "Open list"
+msgstr ""
+
+#. translators: %s: post type label
+#: includes/class-bracket-po-settings.php:221
+#, php-format
+msgid "Reorder %s"
+msgstr ""
+
+#: includes/class-bracket-po-settings.php:246
+msgid "A separate post order in every category"
+msgstr ""
+
+#: includes/class-bracket-po-settings.php:247
+msgid "The same posts can follow a different order in each category, tag or other term. Turn it on here, then open the list of terms and choose “Reorder posts” under any of them."
+msgstr ""
+
+#: includes/class-bracket-po-settings.php:254
+msgid "Taxonomy"
+msgstr ""
+
+#: includes/class-bracket-po-settings.php:255
+msgid "Separate post order in each term"
+msgstr ""
+
+#: includes/class-bracket-po-settings.php:256
+msgid "Order of the terms themselves"
+msgstr ""
+
+#. translators: %s: comma-separated post type labels
+#: includes/class-bracket-po-settings.php:276
+#, php-format
+msgid "Used by %s"
+msgstr ""
+
+#: includes/class-bracket-po-settings.php:281
+msgid "Open terms"
+msgstr ""
+
+#. translators: %s: taxonomy label
+#: includes/class-bracket-po-settings.php:288
+#, php-format
+msgid "%s: separate post order in each term"
+msgstr ""
+
+#. translators: %s: post type labels, any of which is enough
+#: includes/class-bracket-po-settings.php:293
+#, php-format
+msgid "Turn on %s first"
+msgstr ""
+
+#. translators: %s: taxonomy label
+#: includes/class-bracket-po-settings.php:303
+#, php-format
+msgid "%s: order of the terms themselves"
+msgstr ""
+
+#: includes/class-bracket-po-settings.php:318
+msgid "Hat"
+msgstr ""
+
+#: includes/class-bracket-po-settings.php:319
+msgid "Bag"
+msgstr ""
+
+#: includes/class-bracket-po-settings.php:320
+msgid "Shoes"
+msgstr ""
+
+#: includes/class-bracket-po-settings.php:323
+msgid "Summer"
+msgstr ""
+
+#: includes/class-bracket-po-settings.php:324
+msgid "Best sellers"
 msgstr ""

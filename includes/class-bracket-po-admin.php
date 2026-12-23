@@ -13,6 +13,10 @@ class Bracket_PO_Admin {
 		add_action( 'admin_notices', [ __CLASS__, 'term_mode_notice' ] );
 		add_action( 'admin_bar_menu', [ __CLASS__, 'admin_bar_indicator' ], 999 );
 
+		foreach ( Bracket_PO_Core::get_enabled_taxonomies() as $taxonomy ) {
+			add_filter( "{$taxonomy}_row_actions", [ __CLASS__, 'add_reorder_posts_action' ], 10, 2 );
+		}
+
 		// Mark post type as stale when posts change.
 		add_action( 'save_post', [ __CLASS__, 'mark_stale' ], 10, 2 );
 		add_action( 'delete_post', [ __CLASS__, 'mark_stale_by_id' ] );
@@ -161,142 +165,181 @@ class Bracket_PO_Admin {
 	}
 
 	/**
+	 * Add a "Reorder posts" link to each term, which opens the post list
+	 * filtered by that term and ready for per-term ordering.
+	 *
+	 * @param string[] $actions Row actions.
+	 * @param WP_Term  $term    Term.
+	 * @return string[]
+	 */
+	public static function add_reorder_posts_action( $actions, $term ) {
+		$taxonomy = get_taxonomy( $term->taxonomy );
+
+		// Without a query var the post list can't be filtered by term.
+		if ( ! $taxonomy || ! $taxonomy->query_var ) {
+			return $actions;
+		}
+
+		// Nothing to reorder. A parent term also lists the posts of its children.
+		if ( ! $term->count && ! get_term_children( $term->term_id, $term->taxonomy ) ) {
+			return $actions;
+		}
+
+		$post_types = array_filter(
+			array_intersect( $taxonomy->object_type, Bracket_PO_Core::get_enabled_post_types() ),
+			[ 'Bracket_PO_Core', 'current_user_can_reorder' ]
+		);
+		if ( ! $post_types ) {
+			return $actions;
+		}
+
+		// A taxonomy can be shared: stay on the post type of the current menu.
+		$screen    = get_current_screen();
+		$post_type = $screen && in_array( $screen->post_type, $post_types, true ) ? $screen->post_type : reset( $post_types );
+
+		$url = add_query_arg(
+			[
+				'post_type'          => $post_type,
+				$taxonomy->query_var => $term->slug,
+			],
+			admin_url( 'edit.php' )
+		);
+
+		$actions['bracket_po_reorder'] = sprintf(
+			'<a href="%s" aria-label="%s">%s</a>',
+			esc_url( $url ),
+			/* translators: %s: term name */
+			esc_attr( sprintf( __( 'Reorder the posts in “%s”', 'bracket-post-order' ), $term->name ) ),
+			esc_html__( 'Reorder posts', 'bracket-post-order' )
+		);
+
+		return $actions;
+	}
+
+	/**
 	 * Enqueue scripts and styles on relevant admin pages.
 	 *
 	 * @param string $hook The current admin page hook.
 	 */
 	public static function enqueue_scripts( $hook ) {
-		// Post list table (edit.php)
-		if ( $hook === 'edit.php' ) {
-			$mode = self::get_mode();
-			if ( ! $mode ) {
-				return;
-			}
-
-			$screen = get_current_screen();
-
-			// Dequeue SCPO scripts to prevent conflict
-			wp_dequeue_script( 'scporderjs' );
-			wp_dequeue_script( 'scporder' );
-			wp_dequeue_script( 'scpo-script' );
-
-			wp_enqueue_script( 'jquery-ui-sortable' );
-			wp_enqueue_script( 'jquery-touch-punch' );
-			wp_enqueue_script(
-				'bracket-po-sortable',
-				BRACKET_PO_URL . 'assets/js/bracket-po-sortable.js',
-				[ 'jquery', 'jquery-ui-sortable', 'jquery-touch-punch' ],
-				BRACKET_PO_VERSION,
-				true
-			);
-
-			$localize_data = [
-				'ajax_url'  => admin_url( 'admin-ajax.php' ),
-				'nonce'     => wp_create_nonce( 'bracket_po_nonce' ),
-				'mode'      => $mode,
-				'term_id'   => 0,
-				'term_name' => '',
-				'post_type' => $screen->post_type,
-				'i18n'      => [
-					'order_saved'           => __( 'Order saved.', 'bracket-post-order' ),
-					'undo'                  => __( 'Undo', 'bracket-post-order' ),
-					'order_reverted'        => __( 'Order reverted.', 'bracket-post-order' ),
-					'save_failed'           => __( 'Failed to save order.', 'bracket-post-order' ),
-					'reset_confirm'         => __( 'Are you sure you want to reset the order? This cannot be undone.', 'bracket-post-order' ),
-					'reset_success'         => __( 'Order has been reset.', 'bracket-post-order' ),
-					'reset_failed'          => __( 'Failed to reset order.', 'bracket-post-order' ),
-					'reset_order'           => __( 'Reset Order', 'bracket-post-order' ),
-					'date_desc'             => __( 'Date (newest first)', 'bracket-post-order' ),
-					'date_asc'              => __( 'Date (oldest first)', 'bracket-post-order' ),
-					'title_asc'             => __( 'Title (A-Z)', 'bracket-post-order' ),
-					'title_desc'            => __( 'Title (Z-A)', 'bracket-post-order' ),
-					'keyboard_activated'    => __( 'Reorder mode activated. Use arrow keys to move, Enter to save, Escape to cancel.', 'bracket-post-order' ),
-					'keyboard_moved_up'     => __( 'Moved up.', 'bracket-post-order' ),
-					'keyboard_moved_down'   => __( 'Moved down.', 'bracket-post-order' ),
-					'keyboard_saved'        => __( 'Position saved.', 'bracket-post-order' ),
-					'keyboard_cancelled'    => __( 'Reorder cancelled.', 'bracket-post-order' ),
-				],
-			];
-
-			if ( $mode === 'term' ) {
-				$tax_filter = Bracket_PO_Core::is_taxonomy_filter_active();
-				if ( $tax_filter ) {
-					$localize_data['term_id']   = $tax_filter['term_id'];
-					$localize_data['term_name'] = $tax_filter['term_name'];
-				}
-			}
-
-			wp_localize_script( 'bracket-po-sortable', 'bracket_po_vars', $localize_data );
-
-			wp_enqueue_style(
-				'bracket-po-admin',
-				BRACKET_PO_URL . 'assets/css/bracket-po-admin.css',
-				[],
-				BRACKET_PO_VERSION
-			);
-
+		if ( 'edit.php' === $hook ) {
+			$vars = self::get_post_list_vars();
+		} elseif ( 'edit-tags.php' === $hook ) {
+			$vars = self::get_term_list_vars();
+		} else {
 			return;
 		}
 
-		// Taxonomy term list (edit-tags.php)
-		if ( $hook === 'edit-tags.php' ) {
-			$screen = get_current_screen();
-			if ( ! $screen ) {
-				return;
-			}
-
-			$taxonomy = $screen->taxonomy;
-			$enabled = Bracket_PO_Core::get_enabled_term_order_taxonomies();
-
-			if ( ! in_array( $taxonomy, $enabled, true ) ) {
-				return;
-			}
-
-			// Sorted by a column: the rows don't show the saved order, so
-			// dragging them would overwrite it.
-			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Reading column sort parameter from URL.
-			if ( ! empty( $_GET['orderby'] ) ) {
-				return;
-			}
-
-			// Dequeue SCPO scripts to prevent conflict
-			wp_dequeue_script( 'scporderjs' );
-			wp_dequeue_script( 'scporder' );
-			wp_dequeue_script( 'scpo-script' );
-
-			wp_enqueue_script( 'jquery-ui-sortable' );
-			wp_enqueue_script( 'jquery-touch-punch' );
-			wp_enqueue_script(
-				'bracket-po-taxonomy',
-				BRACKET_PO_URL . 'assets/js/bracket-po-taxonomy.js',
-				[ 'jquery', 'jquery-ui-sortable', 'jquery-touch-punch' ],
-				BRACKET_PO_VERSION,
-				true
-			);
-
-			wp_localize_script( 'bracket-po-taxonomy', 'bracket_po_tax_vars', [
-				'ajax_url' => admin_url( 'admin-ajax.php' ),
-				'nonce'    => wp_create_nonce( 'bracket_po_nonce' ),
-				'i18n'     => [
-					'order_saved'         => __( 'Term order saved.', 'bracket-post-order' ),
-					'undo'                => __( 'Undo', 'bracket-post-order' ),
-					'order_reverted'      => __( 'Order reverted.', 'bracket-post-order' ),
-					'save_failed'         => __( 'Failed to save term order.', 'bracket-post-order' ),
-					'keyboard_activated'  => __( 'Reorder mode activated. Use arrow keys to move, Enter to save, Escape to cancel.', 'bracket-post-order' ),
-					'keyboard_moved_up'   => __( 'Moved up.', 'bracket-post-order' ),
-					'keyboard_moved_down' => __( 'Moved down.', 'bracket-post-order' ),
-					'keyboard_saved'      => __( 'Position saved.', 'bracket-post-order' ),
-					'keyboard_cancelled'  => __( 'Reorder cancelled.', 'bracket-post-order' ),
-				],
-			] );
-
-			wp_enqueue_style(
-				'bracket-po-admin',
-				BRACKET_PO_URL . 'assets/css/bracket-po-admin.css',
-				[],
-				BRACKET_PO_VERSION
-			);
+		if ( ! $vars ) {
+			return;
 		}
+
+		// Dequeue SCPO scripts to prevent conflict
+		wp_dequeue_script( 'scporderjs' );
+		wp_dequeue_script( 'scporder' );
+		wp_dequeue_script( 'scpo-script' );
+
+		wp_enqueue_script(
+			'bracket-po-sortable',
+			BRACKET_PO_URL . 'assets/js/bracket-po-sortable.js',
+			[ 'jquery', 'jquery-ui-sortable', 'jquery-touch-punch' ],
+			BRACKET_PO_VERSION,
+			true
+		);
+
+		$vars['ajax_url'] = admin_url( 'admin-ajax.php' );
+		$vars['nonce']    = wp_create_nonce( 'bracket_po_nonce' );
+		$vars['i18n']    += [
+			'undo'                => __( 'Undo', 'bracket-post-order' ),
+			'order_reverted'      => __( 'Order reverted.', 'bracket-post-order' ),
+			'keyboard_hint'       => __( 'Press Enter to reorder this row with the arrow keys.', 'bracket-post-order' ),
+			'keyboard_activated'  => __( 'Reorder mode activated. Use arrow keys to move, Enter to save, Escape to cancel.', 'bracket-post-order' ),
+			'keyboard_moved_up'   => __( 'Moved up.', 'bracket-post-order' ),
+			'keyboard_moved_down' => __( 'Moved down.', 'bracket-post-order' ),
+			'keyboard_saved'      => __( 'Position saved.', 'bracket-post-order' ),
+			'keyboard_cancelled'  => __( 'Reorder cancelled.', 'bracket-post-order' ),
+		];
+		wp_localize_script( 'bracket-po-sortable', 'bracket_po_vars', $vars );
+
+		wp_enqueue_style(
+			'bracket-po-admin',
+			BRACKET_PO_URL . 'assets/css/bracket-po-admin.css',
+			[],
+			BRACKET_PO_VERSION
+		);
+	}
+
+	/**
+	 * Get the script settings for the post list (edit.php).
+	 *
+	 * @return array|false False when the posts can't be reordered.
+	 */
+	private static function get_post_list_vars() {
+		$mode = self::get_mode();
+		if ( ! $mode ) {
+			return false;
+		}
+
+		$vars = [
+			'mode'          => $mode,
+			'save_action'   => 'bracket_po_save_global_order',
+			'save_data'     => new stdClass(),
+			'reset_data'    => [
+				'reset_type' => $mode,
+				'post_type'  => get_current_screen()->post_type,
+			],
+			'reset_options' => [
+				'date_desc'  => __( 'Date (newest first)', 'bracket-post-order' ),
+				'date_asc'   => __( 'Date (oldest first)', 'bracket-post-order' ),
+				'title_asc'  => __( 'Title (A-Z)', 'bracket-post-order' ),
+				'title_desc' => __( 'Title (Z-A)', 'bracket-post-order' ),
+			],
+			'i18n'          => [
+				'order_saved'   => __( 'Order saved.', 'bracket-post-order' ),
+				'save_failed'   => __( 'Failed to save order.', 'bracket-post-order' ),
+				'reset_confirm' => __( 'Are you sure you want to reset the order? This cannot be undone.', 'bracket-post-order' ),
+				'reset_success' => __( 'Order has been reset.', 'bracket-post-order' ),
+				'reset_failed'  => __( 'Failed to reset order.', 'bracket-post-order' ),
+				'reset_order'   => __( 'Reset Order', 'bracket-post-order' ),
+			],
+		];
+
+		if ( 'term' === $mode ) {
+			$term_id = Bracket_PO_Core::is_taxonomy_filter_active()['term_id'];
+
+			$vars['save_action']           = 'bracket_po_save_term_post_order';
+			$vars['save_data']             = [ 'term_id' => $term_id ];
+			$vars['reset_data']['term_id'] = $term_id;
+		}
+
+		return $vars;
+	}
+
+	/**
+	 * Get the script settings for the term list (edit-tags.php).
+	 *
+	 * @return array|false False when the terms can't be reordered.
+	 */
+	private static function get_term_list_vars() {
+		if ( ! in_array( get_current_screen()->taxonomy, Bracket_PO_Core::get_enabled_term_order_taxonomies(), true ) ) {
+			return false;
+		}
+
+		// Sorted by a column: the rows don't show the saved order, so
+		// dragging them would overwrite it.
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Reading column sort parameter from URL.
+		if ( ! empty( $_GET['orderby'] ) ) {
+			return false;
+		}
+
+		return [
+			'save_action' => 'bracket_po_save_term_order',
+			'save_data'   => new stdClass(),
+			'i18n'        => [
+				'order_saved' => __( 'Term order saved.', 'bracket-post-order' ),
+				'save_failed' => __( 'Failed to save term order.', 'bracket-post-order' ),
+			],
+		];
 	}
 
 	/**

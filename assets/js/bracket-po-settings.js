@@ -1,28 +1,27 @@
 document.addEventListener('DOMContentLoaded', function() {
-	var ptCheckboxes  = document.querySelectorAll('input[name="bracket_po_settings[post_types][]"]');
-	var taxToggles    = document.querySelectorAll('.bracket-po-tax-toggle');
-	var emptyMsg      = document.getElementById('bracket-po-tax-empty');
+	var form = document.querySelector('.bracket-po-form');
+	var postTypes = form.querySelectorAll('input[name="bracket_po_settings[post_types][]"]');
+	var perTermCells = form.querySelectorAll('[data-post-types]');
 
-	function updateTaxonomies() {
-		var activePts = [];
-		ptCheckboxes.forEach(function(cb) {
-			if (cb.checked) activePts.push(cb.value);
+	// Ordering posts within a term needs one of its post types turned on
+	function updatePerTermCells() {
+		var enabled = Array.from(postTypes)
+			.filter(function(input) { return input.checked; })
+			.map(function(input) { return input.value; });
+
+		perTermCells.forEach(function(cell) {
+			var isAvailable = cell.dataset.postTypes.split(',').some(function(postType) {
+				return enabled.indexOf(postType) !== -1;
+			});
+			cell.classList.toggle('is-unavailable', !isAvailable);
 		});
-
-		var visibleCount = 0;
-		taxToggles.forEach(function(toggle) {
-			var pts = toggle.getAttribute('data-post-types').split(',');
-			var match = pts.some(function(pt) { return activePts.indexOf(pt) !== -1; });
-			toggle.classList.toggle('bracket-po-visible', match);
-			if (match) visibleCount++;
-		});
-
-		emptyMsg.style.display = visibleCount > 0 ? 'none' : '';
 	}
 
-	ptCheckboxes.forEach(function(cb) {
-		cb.addEventListener('change', updateTaxonomies);
+	form.addEventListener('change', function() {
+		updatePerTermCells();
+		form.classList.add('has-changes');
 	});
 
-	updateTaxonomies();
+	// The browser can restore changed checkboxes after a reload
+	updatePerTermCells();
 });

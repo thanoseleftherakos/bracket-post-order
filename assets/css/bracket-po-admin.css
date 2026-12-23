@@ -66,8 +66,9 @@
 }
 
 /* Undo link */
-.bracket-po-undo-link {
-	margin-left: 8px;
+/* Two classes: core's .button-link resets the margin */
+.bracket-po-ajax-notice .bracket-po-undo-link {
+	margin-inline-start: 8px;
 	font-weight: 600;
 	text-decoration: underline;
 	cursor: pointer;
@@ -81,13 +82,8 @@
 	margin-left: 8px;
 }
 
-.bracket-po-reset-sort {
+.bracket-po-reset-wrap select {
 	max-width: 180px;
-}
-
-/* Pagination warning */
-.bracket-po-pagination-notice {
-	border-left-color: #dba617;
 }
 
 /* Keyboard active row */

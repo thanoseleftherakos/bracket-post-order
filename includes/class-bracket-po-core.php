@@ -12,10 +12,10 @@ class Bracket_PO_Core {
 	 * @return array
 	 */
 	public static function get_settings() {
-		return get_option( 'bracket_po_settings', [
-			'post_types'  => [],
-			'taxonomies'  => [],
-			'term_order'  => [],
+		return wp_parse_args( get_option( 'bracket_po_settings', [] ), [
+			'post_types' => [],
+			'taxonomies' => [],
+			'term_order' => [],
 		] );
 	}
 
@@ -102,76 +102,9 @@ class Bracket_PO_Core {
 	}
 
 	/**
-	 * Initialize menu_order for all posts of a given post type.
-	 *
-	 * Pages are sorted alphabetically (title ASC), other post types by date DESC.
-	 * Only runs if posts need initialization (all have menu_order 0).
-	 *
-	 * @param string $post_type Post type slug.
-	 */
-	public static function initialize_post_type_order( $post_type ) {
-		global $wpdb;
-
-		$statuses_arr  = array( 'publish', 'pending', 'draft', 'private', 'future' );
-		$placeholders  = implode( ', ', array_fill( 0, count( $statuses_arr ), '%s' ) );
-
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One-time initialization check.
-		$total = (int) $wpdb->get_var(
-			$wpdb->prepare(
-				"SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type = %s AND post_status IN ({$placeholders})",
-				array_merge( array( $post_type ), $statuses_arr )
-			)
-		);
-
-		if ( $total === 0 ) {
-			return;
-		}
-
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One-time initialization check.
-		$max_order = (int) $wpdb->get_var(
-			$wpdb->prepare(
-				"SELECT MAX(menu_order) FROM {$wpdb->posts} WHERE post_type = %s AND post_status IN ({$placeholders})",
-				array_merge( array( $post_type ), $statuses_arr )
-			)
-		);
-
-		// If COUNT equals MAX+1 the menu_order is already sequential — skip.
-		if ( $max_order > 0 && $total === $max_order + 1 ) {
-			return;
-		}
-
-		// If MAX > 0 but not sequential, it still has some ordering — skip init.
-		if ( $max_order > 0 ) {
-			return;
-		}
-
-		// All posts have menu_order 0 — assign sequential values.
-		$order_col = esc_sql( ( $post_type === 'page' ) ? 'post_title ASC' : 'post_date DESC' );
-
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Bulk initialization.
-		$all_ids = $wpdb->get_col(
-			$wpdb->prepare(
-				"SELECT ID FROM {$wpdb->posts} WHERE post_type = %s AND post_status IN ({$placeholders}) ORDER BY {$order_col}",
-				array_merge( array( $post_type ), $statuses_arr )
-			)
-		);
-
-		foreach ( $all_ids as $i => $pid ) {
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Bulk initialization; cache cleared after.
-			$wpdb->update(
-				$wpdb->posts,
-				[ 'menu_order' => $i ],
-				[ 'ID' => (int) $pid ],
-				[ '%d' ],
-				[ '%d' ]
-			);
-			clean_post_cache( (int) $pid );
-		}
-	}
-
-	/**
 	 * Refresh menu_order for a post type, so positions are unique and have no gaps.
 	 *
+	 * Posts that were never ordered are sorted by title (pages) or newest first.
 	 * Only writes the posts whose position changes.
 	 *
 	 * @param string $post_type     Post type slug.
