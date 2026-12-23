@@ -14,6 +14,83 @@ class Bracket_PO_Compat_WPML {
 
 	public static function init() {
 		add_filter( 'bracket_po_get_term_post_order', [ __CLASS__, 'filter_term_post_order' ], 10, 2 );
+		add_filter( 'bracket_po_global_post_order', [ __CLASS__, 'sync_global_order' ], 10, 3 );
+	}
+
+	/**
+	 * Give every language the same global order.
+	 *
+	 * Translations are placed next to each other, so each language shows them in
+	 * the same order. Follows WPML's own "Synchronize page order for
+	 * translations" setting, which WPML only applies when a post is saved.
+	 *
+	 * @param int[]  $post_ids      Every post ID of the type, in order.
+	 * @param string $post_type     The post type.
+	 * @param int[]  $reordered_ids Posts the user just reordered, if any.
+	 * @return int[]
+	 */
+	public static function sync_global_order( $post_ids, $post_type, $reordered_ids ) {
+		if ( ! $post_ids || ! apply_filters( 'wpml_setting', false, 'sync_page_ordering' ) ) {
+			return $post_ids;
+		}
+
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- The WPML API only reads one post at a time.
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT element_id, trid, language_code FROM {$wpdb->prefix}icl_translations WHERE element_type = %s AND element_id IS NOT NULL",
+				'post_' . $post_type
+			)
+		);
+
+		$translation_groups = wp_list_pluck( $rows, 'trid', 'element_id' );
+		$languages          = wp_list_pluck( $rows, 'language_code', 'element_id' );
+		$leading_language   = self::get_leading_language( $languages, $reordered_ids );
+
+		$groups         = [];
+		$leading_groups = [];
+		foreach ( $post_ids as $post_id ) {
+			// A post WPML doesn't know is a group of its own.
+			$group              = isset( $translation_groups[ $post_id ] ) ? 'trid-' . $translation_groups[ $post_id ] : 'post-' . $post_id;
+			$groups[ $group ][] = $post_id;
+
+			if ( isset( $languages[ $post_id ] ) && $languages[ $post_id ] === $leading_language ) {
+				$leading_groups[] = $group;
+			}
+		}
+
+		// Posts with no translation in the leading language keep their place.
+		$synced_ids = [];
+		foreach ( Bracket_PO_Core::merge_reordered_ids( array_keys( $groups ), $leading_groups ) as $group ) {
+			$synced_ids[] = $groups[ $group ];
+		}
+
+		return array_merge( ...$synced_ids );
+	}
+
+	/**
+	 * Get the language whose order the others follow.
+	 *
+	 * The one the user just reordered, or the default when nobody did.
+	 *
+	 * @param string[] $languages     Language codes, keyed by post ID.
+	 * @param int[]    $reordered_ids Posts the user just reordered, if any.
+	 * @return string
+	 */
+	private static function get_leading_language( $languages, $reordered_ids ) {
+		$default   = apply_filters( 'wpml_default_language', null );
+		$reordered = array_unique( array_intersect_key( $languages, array_flip( $reordered_ids ) ) );
+
+		// With "All languages" selected the list mixes them: use the default.
+		if ( $reordered ) {
+			return in_array( $default, $reordered, true ) ? $default : reset( $reordered );
+		}
+
+		// A reset sorts the language on screen.
+		$current = wp_doing_ajax() ? apply_filters( 'wpml_current_language', null ) : null;
+
+		return in_array( $current, $languages, true ) ? $current : $default;
 	}
 
 	/**

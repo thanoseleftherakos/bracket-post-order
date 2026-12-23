@@ -69,9 +69,9 @@ class Bracket_PO_Core {
 	 * The list tables only send the rows on screen (one page, a search...).
 	 * Those rows swap places among themselves; everything else stays put.
 	 *
-	 * @param int[] $all_ids       Every ID, in the current order.
-	 * @param int[] $reordered_ids The visible IDs, in their new order.
-	 * @return int[]
+	 * @param array $all_ids       Every ID, in the current order.
+	 * @param array $reordered_ids The visible IDs, in their new order.
+	 * @return array
 	 */
 	public static function merge_reordered_ids( $all_ids, $reordered_ids ) {
 		$reordered_ids = array_values( array_unique( $reordered_ids ) );
@@ -170,38 +170,20 @@ class Bracket_PO_Core {
 	}
 
 	/**
-	 * Refresh menu_order for a post type if gaps or duplicates are detected.
+	 * Refresh menu_order for a post type, so positions are unique and have no gaps.
 	 *
-	 * The order is sequential when there are as many distinct positions as
-	 * posts and the last one is COUNT(*) - 1. If not, re-sequences.
+	 * Only writes the posts whose position changes.
 	 *
-	 * @param string $post_type Post type slug.
+	 * @param string $post_type     Post type slug.
+	 * @param int[]  $reordered_ids Posts the user just reordered, if any.
 	 */
-	public static function refresh_post_type_order( $post_type ) {
+	public static function refresh_post_type_order( $post_type, $reordered_ids = [] ) {
 		global $wpdb;
 
 		$statuses_arr  = array( 'publish', 'pending', 'draft', 'private', 'future' );
 		$placeholders  = implode( ', ', array_fill( 0, count( $statuses_arr ), '%s' ) );
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Lightweight check on admin_init.
-		$stats = $wpdb->get_row(
-			$wpdb->prepare(
-				"SELECT COUNT(*) AS total, COUNT(DISTINCT menu_order) AS positions, MAX(menu_order) AS max_order FROM {$wpdb->posts} WHERE post_type = %s AND post_status IN ({$placeholders})",
-				array_merge( array( $post_type ), $statuses_arr )
-			)
-		);
-
-		$total = $stats ? (int) $stats->total : 0;
-		if ( $total === 0 ) {
-			return;
-		}
-
-		// A gap can hide a duplicate (one post trashed, one added), so check both.
-		if ( $total === (int) $stats->positions && $total === (int) $stats->max_order + 1 ) {
-			return;
-		}
-
-		// Re-sequence by current menu_order, then by date/title as tiebreaker.
+		// Sort by current menu_order, then by date/title as tiebreaker.
 		// ID ASC ensures deterministic sort when menu_order and date/title tie.
 		$order_col = esc_sql(
 			( $post_type === 'page' )
@@ -209,24 +191,38 @@ class Bracket_PO_Core {
 				: 'menu_order ASC, post_date DESC, ID ASC'
 		);
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Refresh to fix gaps.
-		$all_ids = $wpdb->get_col(
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Only runs after a post or the order changed.
+		$rows = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT ID FROM {$wpdb->posts} WHERE post_type = %s AND post_status IN ({$placeholders}) ORDER BY {$order_col}",
+				"SELECT ID, menu_order FROM {$wpdb->posts} WHERE post_type = %s AND post_status IN ({$placeholders}) ORDER BY {$order_col}",
 				array_merge( array( $post_type ), $statuses_arr )
 			)
 		);
 
-		foreach ( $all_ids as $i => $pid ) {
+		$current_orders = array_map( 'intval', wp_list_pluck( $rows, 'menu_order', 'ID' ) );
+
+		/**
+		 * Filter the global order of a post type before it's saved.
+		 *
+		 * @param int[]  $post_ids      Every post ID of the type, in order.
+		 * @param string $post_type     The post type.
+		 * @param int[]  $reordered_ids Posts the user just reordered, if any.
+		 */
+		$post_ids = apply_filters( 'bracket_po_global_post_order', array_keys( $current_orders ), $post_type, $reordered_ids );
+
+		foreach ( array_values( $post_ids ) as $position => $post_id ) {
+			if ( isset( $current_orders[ $post_id ] ) && $current_orders[ $post_id ] === $position ) {
+				continue;
+			}
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Bulk refresh; cache cleared after.
 			$wpdb->update(
 				$wpdb->posts,
-				[ 'menu_order' => $i ],
-				[ 'ID' => (int) $pid ],
+				[ 'menu_order' => $position ],
+				[ 'ID' => (int) $post_id ],
 				[ '%d' ],
 				[ '%d' ]
 			);
-			clean_post_cache( (int) $pid );
+			clean_post_cache( (int) $post_id );
 		}
 	}
 

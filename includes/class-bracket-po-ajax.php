@@ -106,6 +106,9 @@ class Bracket_PO_Ajax {
 			clean_post_cache( $post_id );
 		}
 
+		// Close any gaps and let translations follow.
+		Bracket_PO_Core::refresh_post_type_order( $post_type, $post_ids );
+
 		do_action( 'bracket_po_global_order_updated', $post_ids );
 
 		wp_send_json_success();
@@ -344,6 +347,9 @@ class Bracket_PO_Ajax {
 				);
 				clean_post_cache( (int) $pid );
 			}
+
+			// Let translations follow.
+			Bracket_PO_Core::refresh_post_type_order( $post_type );
 
 			// Also clear per-term post order for taxonomies linked to this post type.
 			$enabled_taxonomies   = Bracket_PO_Core::get_enabled_taxonomies();

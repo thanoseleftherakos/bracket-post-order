@@ -3,7 +3,7 @@ Contributors: bracket
 Tags: post order, custom order, drag and drop, taxonomy order, reorder
 Requires at least: 6.2
 Tested up to: 7.2
-Stable tag: 1.3.0
+Stable tag: 1.4.0
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -33,7 +33,7 @@ Reorder categories, tags, and custom taxonomy terms themselves via drag-and-drop
 * **Undo** — "Order saved. [Undo]" link appears for 8 seconds after every reorder. Click to revert instantly.
 * **Mobile/Touch Support** — Full touch drag-and-drop on phones and tablets via jQuery UI Touch Punch.
 * **Keyboard Accessibility** — Tab to a row, Enter to activate, Arrow keys to move, Enter to save, Escape to cancel. WCAG compliant.
-* **WPML & Polylang Support** — Per-term ordering works correctly across languages.
+* **WPML & Polylang Support** — Per-term ordering works correctly across languages. With WPML, the global order is shared by all translations.
 * **Admin Bar Indicator** — Shows current ordering mode (Global or Per-Term) in the admin bar.
 * **Settings Link** — Quick access from the Plugins page.
 
@@ -79,6 +79,11 @@ add_filter( 'bracket_po_apply_term_post_order', function( $apply, $term_id, $que
 add_filter( 'bracket_po_get_term_post_order', function( $ordered_ids, $term_id ) {
     return $ordered_ids;
 }, 10, 2 );`
+
+`// Filter: modify the global order of a post type before it is saved
+add_filter( 'bracket_po_global_post_order', function( $post_ids, $post_type, $reordered_ids ) {
+    return $post_ids;
+}, 10, 3 );`
 
 `// Actions: fired after order is saved via drag-and-drop
 do_action( 'bracket_po_global_order_updated', $post_ids );
@@ -178,6 +183,8 @@ Yes. Tab to any row, press Enter or Space to activate reorder mode, use Arrow Up
 
 Yes. The plugin automatically detects WPML and Polylang and maps per-term ordering to work correctly across languages.
 
+With WPML, the global order is also shared: reorder posts in one language and their translations follow. This uses WPML's own setting, **WPML > Settings > Posts and pages synchronization > Synchronize page order for translations**, which is on by default. Turn it off to order each language separately.
+
 = Does clicking a column header disable drag-and-drop? =
 
 Yes. When you click a column header to sort by title, date, etc., the plugin detects the `orderby` URL parameter and disables drag-and-drop. Removing the sort (clicking the post type menu link again) re-enables it.
@@ -212,6 +219,11 @@ Yes. The plugin works on individual sites within a multisite network. Each site 
 6. Undo — "Order saved. Undo" notice after every reorder
 
 == Changelog ==
+
+= 1.4.0 =
+* New: With WPML, reordering or resetting posts in one language gives their translations the same global order. Follows WPML's "Synchronize page order for translations" setting; turn it off to order each language separately
+* New: A new translation takes the position of its original instead of appearing first
+* Developer: New `bracket_po_global_post_order` filter
 
 = 1.3.0 =
 * Security: Saving or resetting the post order now requires the capability to edit other people's posts of that type. Contributors and Authors could change the order of the whole site
@@ -316,6 +328,9 @@ Yes. The plugin works on individual sites within a multisite network. Each site 
 * Full internationalization support with `.pot` template
 
 == Upgrade Notice ==
+
+= 1.4.0 =
+WPML sites: the global post order is now shared by all translations, unless "Synchronize page order for translations" is off in the WPML settings.
 
 = 1.3.0 =
 Security and ordering fixes: only users who can edit others' posts can reorder, per-term ordering works for built-in categories and tags, and reordering on paginated lists no longer moves other pages.
